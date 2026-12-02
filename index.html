@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Up to Findeln</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet, immersive: the walk is the whole page
+   IDEA first-person walk on a Swiss mountain path, scroll = footsteps
+   PICTURE full-screen 3D: larch forest, Findeln's dark chalets, then an overlook facing the Matterhorn at golden hour
+   COLOUR the scene's own sky, larch and meadow; signpost yellow #f5c400 for the UI
+   TYPE Archivo 800 for stop names, Archivo 600 for UI
+   LAYOUT canvas fills the screen; stop name lower left; three stop dots on the right; hint at the bottom */
+:root{color-scheme:light}
+html,body{margin:0;background:#bcd9ee}
+body{height:420vh;font:16px/1.4 Archivo,system-ui,sans-serif;color:#fff;overflow-x:clip}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+.ui{position:fixed;z-index:2;pointer-events:none;text-shadow:0 1px 12px rgba(0,0,0,.45)}
+#brand{top:16px;left:max(4vw,16px);font-weight:800;font-size:17px;display:flex;gap:10px;align-items:center}
+.mark{display:inline-block;width:26px;height:14px;background:linear-gradient(#fff 0 33%,#d52b1e 33% 67%,#fff 67%);border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#stop{left:max(5vw,16px);bottom:clamp(56px,11vh,130px);font-weight:800;font-size:clamp(40px,7vw,84px);line-height:1;letter-spacing:-.02em;opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}
+#stop.on{opacity:1;transform:none}
+#nav{right:max(3vw,10px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;pointer-events:auto}
+#nav button{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:44px;min-width:44px;font-weight:600;font-size:14px;color:#fff}
+#nav button i{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,.35);transition:background .3s,border-color .3s}
+#nav button.cur i{background:#f5c400;border-color:#f5c400}
+#nav button:focus-visible{outline:2px solid #f5c400;outline-offset:2px;border-radius:4px}
+#hint{bottom:22px;left:50%;transform:translateX(-50%);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;transition:opacity .5s}
+#hint i{width:9px;height:9px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);margin-top:-4px}
+#msg{inset:0;display:grid;place-items:center;font-weight:600;font-size:17px;color:#1d3a2a;text-shadow:none;padding:24px;text-align:center}
+@media (max-width:600px){#nav button span{display:none}#stop{font-size:40px}}
+#frame{position:fixed;z-index:3;right:calc(max(3vw,10px) + 175px);top:50%;margin:0;opacity:0;pointer-events:none;transform:translateY(-46%) rotate(-1.2deg);transition:opacity .6s,transform .6s;display:flex;flex-direction:column;align-items:center;gap:8px}
+#frame.on{opacity:1;pointer-events:auto;transform:translateY(-50%) rotate(-1.2deg)}
+#fbtn{all:unset;cursor:zoom-in;display:block}
+#fbtn:focus-visible{outline:3px solid #f5c400;outline-offset:4px}
+.wood{padding:clamp(10px,1.3vw,16px);border-radius:3px;background:linear-gradient(135deg,rgba(255,225,190,.22),rgba(0,0,0,.28)),repeating-linear-gradient(100deg,#6b3f22 0 3px,#7b4a29 3px 7px,#5d351c 7px 9px,#84532f 9px 15px,#704326 15px 18px);box-shadow:0 20px 44px rgba(0,0,0,.45),inset 0 0 0 2px rgba(0,0,0,.4),inset 3px 3px 0 rgba(255,215,170,.28),inset -3px -3px 0 rgba(0,0,0,.3)}
+.mat{background:#f2ecdf;padding:clamp(8px,1vw,12px);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 3px 3px 7px rgba(0,0,0,.28)}
+.media img,.media video{display:block;max-width:min(32vw,440px);max-height:44vh;width:auto;height:auto;background:#222}
+#fcap{font-weight:600;font-size:14px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6);max-width:min(32vw,440px);text-align:center}
+#fcap:empty{display:none}
+.fnav{display:flex;gap:8px}
+.fnav[hidden]{display:none}
+.fnav button{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(20,28,24,.55);color:#fff;font:800 20px/1 Archivo,system-ui,sans-serif}
+.fnav button:focus-visible{outline:2px solid #f5c400}
+#lb{position:fixed;inset:0;z-index:10;background:rgba(8,12,10,.92);display:none;place-items:center;padding:24px}
+#lb.on{display:grid}
+#lb .m img,#lb .m video{display:block;max-width:92vw;max-height:84vh}
+#lbx{all:unset;position:absolute;top:12px;right:16px;width:44px;height:44px;display:grid;place-items:center;color:#fff;font:800 26px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+#lbx:focus-visible{outline:2px solid #f5c400}
+@media (max-width:600px){#frame{right:14px;left:auto;top:54px;transform:translateY(8px) rotate(1.2deg)}#frame.on{transform:rotate(1.2deg)}.wood{padding:7px}.mat{padding:5px}.media img,.media video{max-width:34vw;max-height:26vh}#fcap{max-width:40vw}.fnav button{width:40px;height:40px}}
+@media (prefers-reduced-motion:reduce){#frame{transition:opacity .2s}}
+
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="First-person walk up the forest trail from Zermatt to Findeln and an overlook facing the Matterhorn"></canvas>
+<div id="brand" class="ui"><span class="mark" aria-hidden="true"></span>Up to Findeln</div>
+<div id="stop" class="ui" aria-live="polite"></div>
+<nav id="nav" class="ui" aria-label="Stops on the walk">
+  <button type="button" data-s="2"><span>The overlook</span><i></i></button>
+  <button type="button" data-s="1"><span>Findeln</span><i></i></button>
+  <button type="button" data-s="0" class="cur"><span>Into the forest</span><i></i></button>
+</nav>
+<div id="hint" class="ui"><i aria-hidden="true"></i>Scroll to walk</div>
+<figure id="frame" aria-hidden="true">
+  <button id="fbtn" type="button" aria-label="Enlarge photo"><div class="wood"><div class="mat"><div class="media" id="fmedia"></div></div></div></button>
+  <figcaption id="fcap"></figcaption>
+  <div class="fnav" id="fnav" hidden><button type="button" id="fprev" aria-label="Previous">&lsaquo;</button><button type="button" id="fnext" aria-label="Next">&rsaquo;</button></div>
+</figure>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Photo"><button id="lbx" type="button" aria-label="Close">&times;</button><div class="m" id="lbm"></div></div>
+<div id="msg" class="ui">Building the mountain…</div>
+<script>
+/* ---------- YOUR PHOTOS AND VIDEOS ----------
+   Put files in a folder named "media" next to this index.html, then list them under each stop.
+   Each entry is a path, or {src:'media/x.jpg', caption:'Some words'}. Videos: .mp4 / .webm / .mov
+   Stop 0 = Into the forest, 1 = Findeln, 2 = The overlook. Leave a list empty for no frame.
+   Tip: you can also drag a photo or video onto the page while standing at a stop to preview it. */
+window.WALK_MEDIA={
+  0:[ 'media/start-1.jpg', 'media/start-2.jpg' ],
+  1:[ 'media/findeln-1.jpg', 'media/findeln-2.jpg' ],
+  2:[ 'media/overlook-1.jpg', 'media/overlook-2.jpg' ]
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const msg=document.getElementById('msg');
+const start=()=>{
+const T=THREE;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const L=(a,b,t)=>a+(b-a)*t;
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+/* ---------- terrain: x east, z south, y up; Zermatt valley floor at y=0 ---------- */
+/* the overlook looks south down a forested defile toward snowy massifs; terrain in front of it is shaped in view space (u forward, v right) */
+const OV={x:2080,z:120},FV={fx:.2/Math.hypot(.2,.98),fz:.98/Math.hypot(.2,.98)};
+const uvOf=(x,z)=>{const dx=x-OV.x,dz=z-OV.z;return[dx*FV.fx+dz*FV.fz,-dx*FV.fz+dz*FV.fx]};
+const vAxis=u=>-260+260*Math.sin(u/1700+.2);
+function TV(u,v){
+  const vc=vAxis(u),dv=Math.abs(v-vc),side=v>vc?1:1.1;
+  let h=60+.035*u+side*(640*(1-Math.exp(-dv/850))+.06*dv);
+  h+=35*Math.sin(u*.004+v*.003)+20*Math.sin(u*.011-v*.007);
+  const pk=(cu,cv,amp,r,p)=>amp*Math.exp(-Math.pow(Math.hypot(u-cu,v-cv)/r,p));
+  h+=900*Math.exp(-(((u-7200)/900)**2))*(.7+.3*Math.sin(v*.0015+1));
+  h+=pk(11200,2900,3000,2600,1.9)+pk(10600,-3800,2600,1600,1.35)+pk(11600,-700,1900,1500,1.6)+pk(8300,1700,900,500,1.15);
+  return h;
+}
+const MH={x:8250,z:-3900};
+function H(x,z){
+  let h=600*ss(-250,2700,x)+1900*ss(2700,5600,x)*(1-.55*ss(1200,5200,z))*(1-.5*ss(-300,-3200,z))+2300*ss(-900,-4200,x)+950*ss(3200,7500,z);
+  const[u,v]=uvOf(x,z);const fw=u>0?ss(0,300,u):0;if(fw>0)h=L(h,TV(u,v),fw);
+  h+=18*Math.sin(x*.0042+1.3)*Math.cos(z*.0051)+9*Math.sin(x*.011+z*.007+2)+3*Math.sin(x*.031-z*.023);
+  const r=ss(1100,2600,h)*(1-fw*(1-ss(6500,9500,u)*.85));
+  h+=r*(260*Math.sin(z*.0011+x*.0004)+140*Math.sin(z*.0029-x*.0013+1)+70*Math.sin(x*.006+z*.004)+420*(.5-Math.abs(Math.sin(z*.0017+x*.0011)))+220*(.5-Math.abs(Math.sin(x*.0031-z*.0023+2))));
+  const dx=x-2080,dz=z-120;h+=45*Math.exp(-(dx*dx+dz*dz)/30000);
+  return h;
+}
+const C=h=>new T.Color(h);
+const cM=C('#5e8d37'),cM2=C('#77a243'),cF=C('#3b5a2a'),cR=C('#77716a'),cA=C('#8d8a6c'),cS=C('#f3f6fa'),cV=C('#73a044'),cDF=C('#25421f'),cK=C('#66704f');
+const inForest=(x,z)=>x>170&&x<1330&&Math.abs(z)<520;
+function tcol(x,z,o){
+  const h=H(x,z),sl=Math.hypot(H(x+6,z)-H(x-6,z),H(x,z+6)-H(x,z-6))/12;
+  o.copy(cM).lerp(cM2,.5+.5*Math.sin(x*.013+z*.017));
+  if(inForest(x,z))o.lerp(cF,.85);
+  if(h<30)o.copy(cV);
+  const[u]=uvOf(x,z),fr=ss(200,600,u),nz=40*Math.sin(x*.009+z*.006)+90*Math.sin(x*.0023-z*.0031);
+  const fa=fr*(1-ss(1250,1420,h+nz))*(sl<1.4?1:0);if(fa>0)o.lerp(cDF,.94*fa);
+  o.lerp(cA,ss(L(1250,1400,fr),L(1700,1750,fr),h+nz));
+  const r=ss(.55,.95,sl)*(1-fa);o.lerp(cR,Math.min(1,r*.85+ss(1800,2300,h)*.35*(1-fr)));
+  {const d=Math.hypot(x-2080,z-120);if(d<170)o.lerp(cK,.75*(1-ss(90,170,d)))}
+  o.lerp(cS,ss(L(2000,1850,fr),L(2300,2100,fr),h+130*Math.sin(x*.004)*Math.cos(z*.005))*(1-r*L(.55,.2,fr)));
+  return o;
+}
+function grid(x0,x1,z0,z1,nx,nz,hf){
+  const dx=(x1-x0)/nx,dz=(z1-z0)/nz,W=nx+1,n=W*(nz+1);
+  const hs=new Float32Array(n),pos=new Float32Array(n*3),col=new Float32Array(n*3),c=new T.Color();
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+    const x=x0+i*dx,z=z0+j*dz,h=hf(x,z),k=j*W+i;hs[k]=h;
+    pos[k*3]=x;pos[k*3+1]=h;pos[k*3+2]=z;tcol(x,z,c);col[k*3]=c.r;col[k*3+1]=c.g;col[k*3+2]=c.b;
+  }
+  const idx=new Uint32Array(nx*nz*6);let m=0;
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*W+i,b=a+1,cc=a+W,d=cc+1;idx[m++]=a;idx[m++]=cc;idx[m++]=b;idx[m++]=b;idx[m++]=cc;idx[m++]=d}
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(new T.BufferAttribute(idx,1));
+  const at=(x,z)=>{let fx=(x-x0)/dx,fz=(z-z0)/dz;const i=Math.min(nx-1,Math.max(0,Math.floor(fx))),j=Math.min(nz-1,Math.max(0,Math.floor(fz)));fx-=i;fz-=j;
+    const a=hs[j*W+i],b=hs[j*W+i+1],cc=hs[(j+1)*W+i],d=hs[(j+1)*W+i+1];
+    return fx+fz<=1?a+fx*(b-a)+fz*(cc-a):d+(1-fx)*(cc-d)+(1-fz)*(b-d)};
+  return {g,at};
+}
+const FX0=-260,FX1=2340,FZ0=-520,FZ1=520;
+const inFine=(x,z)=>x>FX0+5&&x<FX1-5&&z>FZ0+5&&z<FZ1-5;
+const fine=grid(FX0,FX1,FZ0,FZ1,520,208,(x,z)=>{const e=Math.min(x-FX0,FX1-x,z-FZ0,FZ1-z);return H(x,z)-3*(1-Math.min(1,e/40))});
+const big=grid(-7000,12000,-6500,13500,290,300,(x,z)=>H(x,z)-3);
+const hAt=(x,z)=>inFine(x,z)?fine.at(x,z):H(x,z)-3;
+
+/* ---------- renderer, scene, sky ---------- */
+const canvas=document.getElementById('c');
+let R;
+try{R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){msg.textContent='This walk needs WebGL, which this browser has turned off.';return}
+R.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
+const scene=new T.Scene();
+scene.fog=new T.FogExp2(0xcfe6f5,.000052);
+const cam=new T.PerspectiveCamera(55,1,.3,40000);
+const skyU={top:{value:C('#3d86d1')},hor:{value:C('#cfe6f5')},sun:{value:new T.Vector3(0,1,0)},sunC:{value:C('#fff4dc')}};
+const sky=new T.Mesh(new T.SphereGeometry(25000,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyU,
+  vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 hor;uniform vec3 sun;uniform vec3 sunC;varying vec3 v;void main(){float t=clamp(v.y*1.7,0.,1.);vec3 c=mix(hor,top,pow(t,.65));float d=max(dot(normalize(v),normalize(sun)),0.);c+=sunC*(pow(d,900.)*1.2+pow(d,12.)*.28);gl_FragColor=vec4(c,1.);}'}));
+sky.renderOrder=-1;scene.add(sky);
+const hemi=new T.HemisphereLight(0xdfefff,0x4a5a3a,.75);scene.add(hemi);
+const sunL=new T.DirectionalLight(0xfff4dc,1);scene.add(sunL);
+
+const ground=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,metalness:0});
+scene.add(new T.Mesh(big.g,ground),new T.Mesh(fine.g,ground));
+
+/* ---------- path ---------- */
+const ctrl=[[150,0],[400,-120],[650,60],[900,-60],[1150,100],[1350,0],[1550,80],[1750,-40],[1950,40],[2080,120]];
+const curve=new T.CatmullRomCurve3(ctrl.map(([x,z])=>new T.Vector3(x,0,z)),false,'centripetal');
+const LEN=curve.getLength(),NSMP=1600,smp=curve.getSpacedPoints(NSMP);
+let iF=0,best=1e9;smp.forEach((p,i)=>{const d=Math.hypot(p.x-1550,p.z-80);if(d<best){best=d;iF=i}});
+const uF=iF/NSMP;
+{
+  const W=1.3,pos=[],idx=[];
+  smp.forEach((p,i)=>{const a=smp[Math.max(0,i-1)],b=smp[Math.min(NSMP,i+1)];let tx=b.x-a.x,tz=b.z-a.z;const l=Math.hypot(tx,tz);tx/=l;tz/=l;
+    const nx=-tz*W,nz=tx*W;pos.push(p.x+nx,hAt(p.x+nx,p.z+nz)+.07,p.z+nz,p.x-nx,hAt(p.x-nx,p.z-nz)+.07,p.z-nz);
+    if(i<NSMP){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}});
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0xb19a74,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,side:T.DoubleSide})));
+}
+const hRaw=smp.map(p=>hAt(p.x,p.z));let hS=hRaw.slice();
+for(let n=0;n<4;n++){const o=hS.slice();for(let i=0;i<=NSMP;i++){let a=0,c=0;for(let k=-10;k<=10;k++){const j=i+k;if(j<0||j>NSMP)continue;a+=o[j];c++}hS[i]=a/c}}
+hS=hS.map((h,i)=>Math.max(h,hRaw[i]-.5));
+const hPath=u=>{const f=Math.max(0,Math.min(1,u))*NSMP,i=Math.min(NSMP-1,Math.floor(f));return L(hS[i],hS[i+1],f-i)};
+const pathDist=(x,z)=>{let d=1e9;for(let i=0;i<=NSMP;i+=3){const p=smp[i],e=(p.x-x)**2+(p.z-z)**2;if(e<d)d=e}return Math.sqrt(d)};
+const VC=(()=>{const c=smp[iF],b=Math.atan2(MH.z-c.z,MH.x-c.x),fx=Math.cos(b),fz=Math.sin(b);return{x:c.x+fx*72-fz*8,z:c.z+fz*72+fx*8}})();
+const nearV=(x,z,r)=>Math.hypot(x-VC.x,z-VC.z)<r;
+
+/* ---------- larches ---------- */
+const trees=[];
+const greens=['#5a8a3b','#6c9a42','#4e7c37','#7aa548','#5f8f3e'];
+const addTree=(x,z,sc,far)=>{const h=(11+rnd()*7)*sc;trees.push({x,z,y:hAt(x,z),h,r:h*(.17+rnd()*.05),rot:rnd()*6.3,c:far?'#3f6531':(rnd()<.1?'#bfa03f':greens[Math.floor(rnd()*5)])})};
+for(let n=0;n<9000;n++){const x=170+rnd()*1160,z=-500+rnd()*1000;const d=pathDist(x,z);if(d<5.5)continue;if(x>1250&&rnd()<.6)continue;addTree(x,z,.85+rnd()*.5)}
+for(let n=0;n<3200;n++){const i=Math.floor(rnd()*NSMP*.69),p=smp[i];const a=rnd()*6.3,r=5+rnd()*45;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(!inForest(x,z)||pathDist(x,z)<5)continue;addTree(x,z,.8+rnd()*.5)}
+for(let n=0;n<160;n++){const x=1330+rnd()*700,z=-480+rnd()*960;const d=pathDist(x,z);if(d<28||nearV(x,z,125)||(x>1850&&Math.abs(z-120)<260))continue;addTree(x,z,.8+rnd()*.5)}
+for(let n=0;n<70;n++){const a=rnd()*6.3,r=92+rnd()*50,x=VC.x+Math.cos(a)*r,z=VC.z+Math.sin(a)*r;if(pathDist(x,z)<8||Math.hypot(x-smp[iF].x,z-smp[iF].z)<30)continue;addTree(x,z,.75+rnd()*.45)}
+for(let n=0;n<7000;n++){const x=-3500+rnd()*8000,z=-5000+rnd()*11000;if(inFine(x,z))continue;const h=H(x,z);if(h<70||h>1350)continue;addTree(x,z,1.2+rnd()*.6,true)}
+for(let n=0;n<22000;n++){const u=250+rnd()*5800,v=-3400+rnd()*6600,x=OV.x+FV.fx*u-FV.fz*v,z=OV.z+FV.fz*u+FV.fx*v;const h=H(x,z);if(h<30||h>1330+60*Math.sin(x*.009+z*.006))continue;
+  const t=(11+rnd()*7)*(1.7+rnd()*.7);trees.push({x,z,y:H(x,z)-3,h:t,r:t*(.17+rnd()*.05),rot:rnd()*6.3,c:rnd()<.5?'#2a4a24':'#33562b'})}
+{
+  const cg=new T.ConeGeometry(1,1,6);cg.translate(0,.5,0);
+  const tg=new T.CylinderGeometry(.18,.3,1,5);tg.translate(0,.5,0);
+  const crowns=new T.InstancedMesh(cg,new T.MeshStandardMaterial({flatShading:true,roughness:1}),trees.length);
+  const trunks=new T.InstancedMesh(tg,new T.MeshStandardMaterial({color:0x4a3424,roughness:1}),trees.length);
+  const m=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),p=new T.Vector3(),col=new T.Color(),up=new T.Vector3(0,1,0);
+  trees.forEach((t,i)=>{q.setFromAxisAngle(up,t.rot);p.set(t.x,t.y+t.h*.15,t.z);s.set(t.r,t.h*.85,t.r);m.compose(p,q,s);crowns.setMatrixAt(i,m);crowns.setColorAt(i,col.set(t.c));
+    p.set(t.x,t.y-.6,t.z);s.set(t.r/2.5,t.h*.3,t.r/2.5);m.compose(p,q,s);trunks.setMatrixAt(i,m)});
+  crowns.frustumCulled=trunks.frustumCulled=false;scene.add(crowns,trunks);
+}
+
+/* ---------- buildings ---------- */
+const box=new T.BoxGeometry(1,1,1);
+const prism=new T.CylinderGeometry(1,1,1,3);prism.rotateZ(Math.PI/2);prism.rotateX(-Math.PI/2);
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:1,flatShading:true});
+const mStone=mat(0xa39d93),mWood=mat(0x4a2e1e),mRoof=mat(0x77767c),mWin=new T.MeshBasicMaterial({color:0xffd98a}),mWhite=mat(0xefebe3),mPost=mat(0x9ea3a8);
+const part=(g,geo,m,sx,sy,sz,x,y,z)=>{const o=new T.Mesh(geo,m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);g.add(o);return o};
+function chalet(x,z,rot,s){
+  const g=new T.Group();
+  part(g,box,mStone,9,1.6,7,0,.8,0);
+  part(g,box,mWood,8,5,6,0,4.1,0);
+  part(g,prism,mRoof,9.8,2,4.3,0,7.6,0);
+  part(g,box,mWin,1.1,1.1,.1,-1.8,4.6,3.02);part(g,box,mWin,1.1,1.1,.1,1.8,4.6,3.02);
+  g.position.set(x,hAt(x,z)-.4,z);g.rotation.y=rot;g.scale.setScalar(s);scene.add(g);
+}
+function chapel(x,z,rot){
+  const g=new T.Group();
+  part(g,box,mWhite,11,6,7,0,3,0);part(g,prism,mRoof,12,2.4,4.6,0,7.2,0);
+  part(g,box,mWhite,2.8,11,2.8,-6.6,5.5,0);
+  const sp=new T.Mesh(new T.ConeGeometry(2.1,4.5,4),mRoof);sp.position.set(-6.6,13.2,0);sp.rotation.y=Math.PI/4;g.add(sp);
+  g.position.set(x,hAt(x,z)-.3,z);g.rotation.y=rot;scene.add(g);
+}
+// Findeln: a cluster of houses, barns on stilts, chapel, fountain and fences
+const mRed=mat(0xc8322a),mSlate=mat(0x8d8b8e),mDisc=mat(0xb9b3a8),mDark=mat(0x2f2018),mWood2=mat(0x5a3a26);
+const groundSpan=(x,z,rot,w,d)=>{let lo=1e9,hi=-1e9;for(const[a,b]of[[-w,-d],[w,-d],[-w,d],[w,d],[0,0]]){const cx=x+a*Math.cos(rot)+b*Math.sin(rot),cz=z-a*Math.sin(rot)+b*Math.cos(rot),h=hAt(cx,cz);lo=Math.min(lo,h);hi=Math.max(hi,h)}return[lo,hi]};
+function house(x,z,rot,s){
+  const g=new T.Group(),[lo,hi]=groundSpan(x,z,rot,4.6*s,3.6*s),y=lo+(hi-lo)*.4,dn=(y-lo)/s+.3,y0=1.8;
+  part(g,box,mStone,9,y0+dn,7,0,(y0-dn)/2,0);
+  part(g,box,rnd()<.5?mWood:mWood2,8.4,6,6.4,0,y0+3,0);
+  part(g,prism,mSlate,10,2.3,4.5,0,y0+6+1.15,0);
+  part(g,box,mStone,.9,2.4,.9,2.2,y0+7.6,-.8);
+  for(const wx of[-2.2,2.2])for(const wy of[1.6,4.3]){part(g,box,mWin,1.1,1.1,.12,wx,y0+wy,3.22);part(g,box,mRed,1.5,.35,.4,wx,y0+wy-.75,3.35)}
+  part(g,box,mDark,1.2,2,.12,0,y0+1,3.22);
+  part(g,box,mWood2,7,.2,1.2,0,y0+3.1,3.8);
+  g.position.set(x,y,z);g.rotation.y=rot;g.scale.setScalar(s);scene.add(g);
+}
+function stadel(x,z,rot,s){
+  const g=new T.Group(),[lo,hi]=groundSpan(x,z,rot,3.2*s,2.6*s),off=(hi-lo)/s;
+  for(const px of[-2.4,2.4])for(const pz of[-1.9,1.9]){part(g,box,mWood2,.45,1.3+off,.45,px,(1.3+off)/2-off,pz);const d=new T.Mesh(new T.CylinderGeometry(.62,.62,.18,8),mDisc);d.position.set(px,1.38,pz);g.add(d)}
+  part(g,box,mDark,6,4.4,5,0,1.47+2.2,0);
+  part(g,prism,mSlate,7.2,2,3.6,0,1.47+4.4+1,0);
+  g.position.set(x,hi,z);g.rotation.y=rot;g.scale.setScalar(s);scene.add(g);
+}
+{
+  seed=777;const placed=[],cam0=smp[iF];
+  const seg=(x,z)=>{const vx=VC.x-cam0.x,vz=VC.z-cam0.z,t=Math.max(0,Math.min(1,((x-cam0.x)*vx+(z-cam0.z)*vz)/(vx*vx+vz*vz)));return Math.hypot(x-cam0.x-vx*t,z-cam0.z-vz*t)};
+  const free=(x,z,r)=>pathDist(x,z)>7.5&&Math.hypot(x-cam0.x,z-cam0.z)>28&&seg(x,z)>9&&placed.every(p=>Math.hypot(p[0]-x,p[1]-z)>r);
+  const ch=[VC.x+(VC.x-cam0.x)*.12,VC.z+(VC.z-cam0.z)*.12];placed.push(ch);chapel(ch[0],ch[1],Math.atan2(cam0.x-ch[0],cam0.z-ch[1])+.35);
+  for(let n=0,k=0;n<1200&&k<36;n++){
+    const a=rnd()*6.3,r=10+Math.pow(rnd(),.9)*95,x=VC.x+Math.cos(a)*r,z=VC.z+Math.sin(a)*r;
+    const barn=rnd()<.42,s=barn?.85+rnd()*.3:.9+rnd()*.3;
+    if(!free(x,z,barn?11:14))continue;
+    const rot=-Math.PI/2+(rnd()-.5)*.7;barn?stadel(x,z,rot,s):house(x,z,rot,s);placed.push([x,z]);k++;
+  }
+  for(let n=0,k=0;n<300&&k<8;n++){const i=iF+Math.floor((rnd()-.5)*300),p=smp[Math.max(0,Math.min(NSMP,i))],a=rnd()*6.3,r=16+rnd()*60,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
+    if(!free(x,z,16)||nearV(x,z,105))continue;(rnd()<.5?stadel:house)(x,z,-Math.PI/2+(rnd()-.5)*.6,.9+rnd()*.25);placed.push([x,z]);k++}
+  // woodpiles and a bench near the stop
+  {const p=smp[iF+8],q=smp[iF+10];let nx=-(q.z-p.z),nz=q.x-p.x;const l=Math.hypot(nx,nz);nx/=l;nz/=l;
+   for(const[o,k]of[[6,1],[-7,-1]]){const x=p.x+nx*o,z=p.z+nz*o,g=new T.Group();for(let i=0;i<9;i++){const lg=new T.Mesh(new T.CylinderGeometry(.16,.16,2.2,6),mWood2);lg.rotation.z=Math.PI/2;lg.position.set(0,.18+Math.floor(i/3)*.3,(i%3-1)*.33);g.add(lg)}
+     g.position.set(x,hAt(x,z),z);g.rotation.y=Math.atan2(q.x-p.x,q.z-p.z)+Math.PI/2;scene.add(g)}}
+  // fountain
+  {const fx=VC.x-14,fz=VC.z+10,g=new T.Group();part(g,box,mWood2,3.2,.8,1.2,0,.4,0);part(g,box,mat(0x6fb0d0),2.9,.1,.9,0,.82,0);part(g,box,mWood2,.3,1.8,.3,-1.4,.9,0);
+    g.position.set(fx,hAt(fx,fz),fz);g.rotation.y=.4;if(free(fx,fz,6))scene.add(g)}
+  // rail fences along the path through the village
+  const posts=[],rails=[];
+  for(const side of[1,-1])for(let i=iF+6;i<iF+80;i+=2){const p=smp[i],q=smp[i+2];let nx=-(q.z-p.z),nz=q.x-p.x;const l=Math.hypot(nx,nz);nx/=l;nz/=l;
+    const x=p.x+nx*2.4*side,z=p.z+nz*2.4*side,x2=q.x+nx*2.4*side,z2=q.z+nz*2.4*side;posts.push([x,hAt(x,z),z]);
+    if(i+2<iF+80)rails.push([x,hAt(x,z),z,x2,hAt(x2,z2),z2])}
+  const pm=new T.InstancedMesh(box,mWood2,posts.length),rm=new T.InstancedMesh(box,mWood2,rails.length*2);
+  const M=new T.Matrix4(),Qt=new T.Quaternion(),S=new T.Vector3(),V3=new T.Vector3(),E=new T.Euler();
+  posts.forEach(([x,y,z],i)=>{M.compose(V3.set(x,y+.55,z),Qt.identity(),S.set(.14,1.1,.14));pm.setMatrixAt(i,M)});
+  rails.forEach(([x,y,z,x2,y2,z2],i)=>{const len=Math.hypot(x2-x,z2-z),ry=Math.atan2(-(z2-z),x2-x),rz=Math.atan2(y2-y,len);E.set(0,ry,rz,'YZX');Qt.setFromEuler(E);
+    [.55,.95].forEach((h,k)=>{M.compose(V3.set((x+x2)/2,(y+y2)/2+h,(z+z2)/2),Qt,S.set(len,.08,.06));rm.setMatrixAt(i*2+k,M)})});
+  pm.frustumCulled=rm.frustumCulled=false;scene.add(pm,rm);
+}
+// Zermatt on the valley floor
+for(let n=0;n<90;n++){const x=-520+rnd()*350,z=-600+rnd()*1200;chalet(x,z,(rnd()<.5?0:Math.PI/2)+(rnd()-.5)*.2,1.1+rnd()*.5)}
+{const g=new T.Group();part(g,box,mWhite,4,26,4,0,13,0);const sp=new T.Mesh(new T.ConeGeometry(3,14,4),mRoof);sp.position.y=33;sp.rotation.y=Math.PI/4;g.add(sp);g.position.set(-330,hAt(-330,40),40);scene.add(g)}
+
+/* signpost at the forest edge */
+{
+  const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');
+  x.fillStyle='#f5c400';x.beginPath();x.moveTo(0,0);x.lineTo(450,0);x.lineTo(512,64);x.lineTo(450,128);x.lineTo(0,128);x.fill();
+  x.fillStyle='#111';x.font='800 64px Archivo, Arial, sans-serif';x.textBaseline='middle';x.fillText('Findeln',28,68);
+  const tex=new T.CanvasTexture(cv);
+  const p=smp[14],q=smp[16],nx=-(q.z-p.z),nz=q.x-p.x,l=Math.hypot(nx,nz);
+  const sx=p.x+nx/l*2.6,sz=p.z+nz/l*2.6,sy=hAt(sx,sz);
+  const post=new T.Mesh(new T.CylinderGeometry(.06,.06,2.6,6),mPost);post.position.set(sx,sy+1.3,sz);scene.add(post);
+  const sign=new T.Mesh(new T.PlaneGeometry(1.3,.32),new T.MeshStandardMaterial({map:tex,side:T.DoubleSide,roughness:.8,transparent:true}));
+  sign.position.set(sx,sy+2.25,sz);sign.lookAt(smp[0].x,sy+2,smp[0].z);sign.rotateY(-.6);scene.add(sign);
+}
+
+/* overlook: bench and rocks */
+const endP=smp[NSMP];
+/* overlook: a scatter of lichen-grey boulders in the foreground */
+{
+  seed=101;const rg=new T.DodecahedronGeometry(1,0),rg2=new T.IcosahedronGeometry(1,0);
+  const greys=[0xa9a59d,0x9b978f,0xb7b3aa,0x8e8a83].map(c=>mat(c));
+  const rx=-FV.fz,rz=FV.fx;
+  for(let n=0;n<110;n++){
+    const fu=6+rnd()*28,fv=-24+rnd()*46;
+    if(Math.abs(fv)<7&&fu>8)continue;
+    const x=endP.x+FV.fx*fu+rx*fv,z=endP.z+FV.fz*fu+rz*fv;
+    const s=.35+rnd()*(fu<14?1.1:.7),o=new T.Mesh(rnd()<.5?rg:rg2,greys[Math.floor(rnd()*4)]);
+    o.scale.set(s*(1+rnd()*.5),s*(.5+rnd()*.4),s*(1+rnd()*.4));o.rotation.set(rnd()*.6,rnd()*6.3,rnd()*.6);
+    o.position.set(x,hAt(x,z)+s*.12,z);scene.add(o);
+  }
+}
+
+/* ---------- the Matterhorn: only its tip shows over the eastern ridge at the start and at Findeln ---------- */
+function matterhorn(SUM){
+  const NA=200,NR=60,RM=2600,D=Math.PI/180;
+  const F=[{a:-38,s:1.5,o:[0,-20]},{a:50,s:1.75,o:[25,0]},{a:150,s:2.1,o:[0,15]},{a:232,s:1.8,o:[-30,0]}].map(f=>({...f,nx:Math.sin(f.a*D),nz:-Math.cos(f.a*D)}));
+  seed=29;
+  const vert=(r,az)=>{
+    const x=Math.sin(az*D)*r,z=-Math.cos(az*D)*r;let best=-1e9,bk=0,bd=0;
+    F.forEach((f,k)=>{const d=(x-f.o[0])*f.nx+(z-f.o[1])*f.nz,g=d>0?f.s*d*(1+.3*Math.exp(-d/180))+Math.max(0,d-1050)**2*.0022:f.s*d;if(g>best){best=g;bk=k;bd=d}});
+    const f=F[bk],t=x*-f.nz+z*f.nx;
+    let drop=best+ss(0,200,bd)*(8*Math.abs(Math.sin(t*.017+bk*1.7+Math.sin(bd*.004)*2))+5*Math.abs(Math.sin(t*.043+bk)));
+    {const fx=Math.sin(100*D)*430,fz=-Math.cos(100*D)*430;drop-=55*Math.exp(-((x-fx)**2+(z-fz)**2)/16200)}
+    {const hx=Math.sin(6*D)*380,hz=-Math.cos(6*D)*380;drop-=110*Math.exp(-((x-hx)**2+(z-hz)**2)/24200)}
+    drop+=r>8?(rnd()-.5)*(1.5+r*.003):0;
+    const hook=150*Math.pow(Math.max(0,1-r/520),2),ha=70*D;
+    return[x+Math.sin(ha)*hook,SUM-Math.max(0,drop),z-Math.cos(ha)*hook];
+  };
+  const rings=[[vert(0,0)]];
+  for(let i=1;i<=NR;i++){const r=RM*Math.pow(i/NR,1.6),row=[];for(let j=0;j<NA;j++)row.push(vert(r,j/NA*360));rings.push(row)}
+  const v=[],col=[],nrm=new T.Vector3(),e1=new T.Vector3(),e2=new T.Vector3(),cc=new T.Color();
+  const snow=C('#f4f7fb'),snow2=C('#e2e9f1'),rk=C('#8a8580'),rk2=C('#a19b94');
+  const tri=(a,b,c)=>{
+    e1.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);e2.set(c[0]-a[0],c[1]-a[1],c[2]-a[2]);nrm.crossVectors(e1,e2).normalize();
+    if(nrm.y<0){const t=b;b=c;c=t;nrm.negate()}
+    const y=(a[1]+b[1]+c[1])/3,bi=Math.floor(y/60+Math.sin(a[0]*.006+a[2]*.004)*.9),band=((bi%3)+3)%3,w=Math.sin(a[0]*.0045+bi*1.7)+Math.sin(a[2]*.0052-bi*.9);
+    cc.copy(band===1&&w<-.3&&nrm.y<.55?(w<-1?rk:rk2):(rnd()<.75?snow:snow2));
+    v.push(...a,...b,...c);for(let j=0;j<3;j++)col.push(cc.r,cc.g,cc.b);
+  };
+  for(let j=0;j<NA;j++)tri(rings[0][0],rings[1][j],rings[1][(j+1)%NA]);
+  for(let i=1;i<NR;i++)for(let j=0;j<NA;j++){const a=rings[i][j],b=rings[i][(j+1)%NA],c=rings[i+1][j],d=rings[i+1][(j+1)%NA];tri(a,c,b);tri(b,c,d)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();
+  return new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85}));
+}
+{const m=matterhorn(3420);m.position.set(MH.x,0,MH.z);m.rotation.y=-214*Math.PI/180;scene.add(m)}
+
+/* ---------- time of day across the walk ---------- */
+const K=[
+  {u:0,top:'#3d86d1',hor:'#d3e9f6',sunA:150,sunE:48,sunC:'#fff4dc',si:1.05,hi:.75},
+  {u:.55,top:'#3a7fcb',hor:'#dbe9ef',sunA:220,sunE:34,sunC:'#fff1d6',si:1,hi:.72},
+  {u:1,top:'#2c4f8c',hor:'#9fbfe2',sunA:150,sunE:55,sunC:'#fff7ea',si:1.1,hi:.78}];
+const ca=new T.Color(),cb=new T.Color(),sunV=new T.Vector3();
+function light(u){
+  let i=0;while(i<K.length-2&&u>K[i+1].u)i++;const a=K[i],b=K[i+1],t=Math.max(0,Math.min(1,(u-a.u)/(b.u-a.u)));
+  skyU.top.value.copy(ca.set(a.top).lerp(cb.set(b.top),t));
+  skyU.hor.value.copy(ca.set(a.hor).lerp(cb.set(b.hor),t));scene.fog.color.copy(skyU.hor.value);
+  const A=L(a.sunA,b.sunA,t)*Math.PI/180,E=L(a.sunE,b.sunE,t)*Math.PI/180;
+  sunV.set(Math.sin(A)*Math.cos(E),Math.sin(E),-Math.cos(A)*Math.cos(E));skyU.sun.value.copy(sunV);
+  skyU.sunC.value.copy(ca.set(a.sunC).lerp(cb.set(b.sunC),t));
+  sunL.color.copy(skyU.sunC.value);sunL.intensity=L(a.si,b.si,t);sunL.position.copy(sunV).multiplyScalar(1000);
+  hemi.intensity=L(a.hi,b.hi,t);hemi.color.copy(ca.set('#dfefff').lerp(cb.set('#ffd2b0'),ss(.6,1,u)));
+}
+
+/* ---------- scroll -> walking ---------- */
+const holds=[[0,0],[.06,0],[.47,uF],[.56,uF],[.94,1],[1,1]];
+function uOf(p){for(let i=1;i<holds.length;i++){if(p<=holds[i][0]){const[a,ua]=holds[i-1],[b,ub]=holds[i];const t=ss(0,1,(p-a)/(b-a));return L(ua,ub,t)}}return 1}
+const stopP=[.03,.515,.97],names=['Into the forest','Findeln','The overlook'];
+const stopEl=document.getElementById('stop'),hint=document.getElementById('hint'),btns=[...document.querySelectorAll('#nav button')];
+let uT=0,uS=0,yaw=0,pitch=0,yawT=0,pitchT=0,cur=-1,need=true;
+const sp=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
+const onScroll=()=>{const p=Math.min(1,Math.max(0,scrollY/sp()));uT=uOf(p);hint.style.opacity=p>.015?0:1};
+addEventListener('scroll',onScroll,{passive:true});
+addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;yawT=-(e.clientX/innerWidth-.5)*.5;pitchT=-(e.clientY/innerHeight-.5)*.2});
+document.addEventListener('mouseleave',()=>{yawT=0;pitchT=0});
+btns.forEach(b=>b.addEventListener('click',()=>scrollTo({top:stopP[+b.dataset.s]*sp(),behavior:reduce?'auto':'smooth'})));
+
+/* ---------- framed photos ---------- */
+const MEDIA=[0,1,2].map(k=>((window.WALK_MEDIA||{})[k]||[]).map(m=>typeof m==='string'?{src:m}:m).filter(m=>m&&m.src));
+const isVid=src=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(src)||/^blob:.*#v$/.test(src);
+const frameEl=document.getElementById('frame'),fmedia=document.getElementById('fmedia'),fcap=document.getElementById('fcap'),fnav=document.getElementById('fnav');
+const lb=document.getElementById('lb'),lbm=document.getElementById('lbm');
+let fStop=-1,fIdx=0;
+const mk=(m,big)=>{const v=isVid(m.src);const e=document.createElement(v?'video':'img');
+  if(v){e.muted=true;e.defaultMuted=true;e.playsInline=true;e.autoplay=true;e.preload='auto';const many=MEDIA[fStop]&&MEDIA[fStop].length>1;e.loop=big||!many;if(big)e.controls=true;else if(many)e.onended=()=>step(1)}else{e.alt=m.caption||names[fStop]||'Photo';e.decoding='async'}
+  e.src=m.src.replace(/#v$/,'');
+  e.onerror=()=>{const L=MEDIA[fStop],i=L.indexOf(m);if(i>=0){L.splice(i,1);fIdx=0;showFrame(fStop,true)}};
+  return e};
+function showFrame(s,force){
+  if(s===fStop&&!force)return;fStop=s;
+  const L=s>=0?MEDIA[s]:[];
+  fmedia.querySelectorAll('video').forEach(v=>v.pause());
+  if(!L.length){frameEl.classList.remove('on');frameEl.setAttribute('aria-hidden','true');return}
+  fIdx=Math.min(fIdx,L.length-1);const m=L[fIdx];
+  fmedia.replaceChildren(mk(m,false));fcap.textContent=m.caption||'';
+  fnav.hidden=L.length<2;frameEl.classList.add('on');frameEl.setAttribute('aria-hidden','false');
+  const v=fmedia.querySelector('video');if(v)v.play().catch(()=>{});
+}
+const step=d=>{const L=MEDIA[fStop];if(!L||L.length<2)return;fIdx=(fIdx+d+L.length)%L.length;showFrame(fStop,true)};
+document.getElementById('fprev').onclick=()=>step(-1);document.getElementById('fnext').onclick=()=>step(1);
+document.getElementById('fbtn').onclick=()=>{const m=MEDIA[fStop]&&MEDIA[fStop][fIdx];if(!m)return;fmedia.querySelectorAll('video').forEach(v=>v.pause());lbm.replaceChildren(mk(m,true));lb.classList.add('on');document.getElementById('lbx').focus()};
+const closeLb=()=>{lb.classList.remove('on');lbm.querySelectorAll('video').forEach(v=>v.pause());lbm.replaceChildren();const v=fmedia.querySelector('video');if(v)v.play().catch(()=>{})};
+document.getElementById('lbx').onclick=closeLb;lb.addEventListener('click',e=>{if(e.target===lb)closeLb()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&lb.classList.contains('on'))closeLb();else if(frameEl.classList.contains('on')&&!lb.classList.contains('on')){if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)}});
+const nearestStop=()=>{const d=[Math.abs(uS),Math.abs(uS-uF),Math.abs(1-uS)];return d.indexOf(Math.min(...d))};
+const addMedia=(k,src,caption)=>{MEDIA[k].push({src,caption});fIdx=MEDIA[k].length-1;if(cur===k)showFrame(k,true)};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();const k=cur>=0?cur:nearestStop();for(const f of e.dataTransfer.files){if(!/^(image|video)\//.test(f.type))continue;addMedia(k,URL.createObjectURL(f)+(f.type.startsWith('video')?'#v':''),'')}
+  if(cur!==k)scrollTo({top:stopP[k]*sp(),behavior:reduce?'auto':'smooth'})});
+
+const P=new T.Vector3(),Q=new T.Vector3(),dir=new T.Vector3(),tmp=new T.Vector3(),MHtop=new T.Vector3(-620,2450,5150),VT=new T.Vector3(VC.x,hAt(VC.x,VC.z)+5,VC.z);
+function turn(d,t,w){const y1=Math.atan2(d.x,d.z),p1=Math.asin(d.y),y2=Math.atan2(t.x,t.z),p2=Math.asin(t.y);let dy=y2-y1;dy=Math.atan2(Math.sin(dy),Math.cos(dy));const yy=y1+dy*w,pp=L(p1,p2,w);d.set(Math.sin(yy)*Math.cos(pp),Math.sin(pp),Math.cos(yy)*Math.cos(pp))}
+function place(u){
+  curve.getPointAt(u,P);const y=hPath(u)+1.72+5*ss(.9,1,u);
+  const ua=Math.min(1,u+.011);curve.getPointAt(ua,Q);
+  if(ua-u<.011){curve.getTangentAt(u,tmp);Q.copy(P).addScaledVector(tmp,25)}
+  const qy=hPath(ua)+1.72;
+  dir.set(Q.x-P.x,(qy-y)*.5,Q.z-P.z).normalize();
+  const wF=Math.exp(-(((u-uF)/.03)**2));
+  if(wF>.001){tmp.set(VT.x-P.x,VT.y-y,VT.z-P.z).normalize();turn(dir,tmp,wF)}
+  const wO=ss(.88,1,u);
+  if(wO>0){tmp.set(FV.fx,cam.aspect<.8?.06:.02,FV.fz).normalize();turn(dir,tmp,wO)}
+  cam.position.set(P.x,y,P.z);
+  const yw=Math.atan2(dir.x,dir.z)+yaw-(cam.aspect<.8?.07*(1-wO):0),pt=Math.asin(dir.y)+pitch;
+  cam.lookAt(P.x+Math.sin(yw)*Math.cos(pt),y+Math.sin(pt),P.z+Math.cos(yw)*Math.cos(pt));
+  sky.position.copy(cam.position);
+  light(u);
+  const s=u<.004?0:Math.abs(u-uF)<.004?1:u>.996?2:-1;
+  if(s!==cur){cur=s;showFrame(s);if(s>=0){stopEl.textContent=names[s];stopEl.classList.add('on')}else stopEl.classList.remove('on');
+    btns.forEach(b=>b.classList.toggle('cur',+b.dataset.s===s))}
+}
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.8?68:55;cam.updateProjectionMatrix();need=true}
+addEventListener('resize',resize);resize();onScroll();uS=uT;
+let lastT=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  now=now||performance.now();const dt=Math.min(.1,Math.max(0,(now-lastT)/1000));lastT=now;
+  const d=uT-uS;if(Math.abs(d)>1e-6){uS+=reduce?d:d*(1-Math.exp(-dt*4.5));need=true}
+  const dy=yawT-yaw,dp=pitchT-pitch;if(Math.abs(dy)+Math.abs(dp)>1e-4){const k=1-Math.exp(-dt*3);yaw+=dy*k;pitch+=dp*k;need=true}
+  if(!need)return;need=false;place(uS);R.render(scene,cam);
+}
+frame();
+msg.style.display='none';
+window.__walk={uF,LEN,snap:()=>{uS=uT;need=true},addMedia};
+};
+const boot=()=>{try{start()}catch(e){msg.textContent='The 3D scene could not start in this browser.';console.error(e)}};
+if(window.THREE)setTimeout(boot,30);else msg.textContent='Could not load the 3D engine. Check your connection and reload.';
+}
+</script>
+</body>
+</html>
